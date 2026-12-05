@@ -285,6 +285,9 @@ func approvePrompt(pol *policy.Policy, peer rpc.Peer) consent.Prompt {
 			ps.LocalStorage = append(ps.LocalStorage, item)
 		}
 	}
+	for _, ch := range pol.Credentials.CookieHeaders {
+		ps.CookieHeaders = append(ps.CookieHeaders, ch.Cookie+" -> header "+ch.Header)
+	}
 	return consent.Prompt{
 		Kind: consent.KindApprovePolicy, Policies: []string{pol.Name}, Hosts: pol.Match.Hosts,
 		ClientName: clientOf(peer).Name, ClientPID: clientOf(peer).PID, Policy: ps,

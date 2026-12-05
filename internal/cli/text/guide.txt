@@ -41,6 +41,11 @@ A policy is a YAML file per site in ~/.config/curd/policies/<name>.yaml:
       - origin: https://app.example.com
         keys: [authToken]
         inject_as: 'header:Authorization:Bearer {value}'
+    cookie_headers:                   cookie-to-header CSRF: send an allowed
+      - cookie: __Host-xsrfToken      cookie's value as a header; per header the
+        header: X-Xsrf-Token          first cookie present wins, later rules are
+      - cookie: xsrfToken             fallbacks; it replaces a value you send
+        header: X-Xsrf-Token
   allow:
     - methods: [GET, HEAD]
       paths: ['^/api/.*$']             regexps over the path, anchored
@@ -166,7 +171,9 @@ Use a browser once to discover the API, then ship plain "curd fetch" calls.
   verify    curd distill verify <name> [--minimize]
             replays each request with plain curd fetch (real Chrome login, no browser)
             and diffs status and response shape; fix what differs (a missing CSRF
-            header, a dynamic parameter) and repeat. --minimize finds the smallest
+            header, a dynamic parameter) and repeat. A CSRF token the page copies
+            from a cookie into a header needs credentials.cookie_headers: you
+            cannot send it yourself, since you never see the cookie value. --minimize finds the smallest
             header allowlist.
   approve   curd policies approve <name>   the user confirms in a dialog; only then
             is the policy usable by curd fetch.

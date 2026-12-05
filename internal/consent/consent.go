@@ -49,7 +49,10 @@ type PolicySummary struct {
 	CookiesNone bool
 	// LocalStorage lists localStorage items used, e.g.
 	// "https://app.example.com authToken -> header Authorization".
-	LocalStorage    []string
+	LocalStorage []string
+	// CookieHeaders lists cookie-to-header copies, e.g.
+	// "xsrfToken -> header X-Xsrf-Token".
+	CookieHeaders   []string
 	Redirects       string
 	HeaderAllowlist []string // empty means the default allowlist
 	DefaultHeaders  []string // the default allowlist, shown when HeaderAllowlist is empty

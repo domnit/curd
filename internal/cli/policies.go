@@ -139,6 +139,13 @@ credentials:
   #   - origin: https://%[4]s
   #     keys: [authToken]
   #     inject_as: 'header:Authorization:Bearer {value}'
+  # Cookie-to-header CSRF: copy an allowed cookie's value into a header.
+  # For one header the first cookie present wins; later rules are fallbacks.
+  # cookie_headers:
+  #   - cookie: __Host-xsrfToken
+  #     header: X-Xsrf-Token
+  #   - cookie: xsrfToken
+  #     header: X-Xsrf-Token
 allow:
   - methods: [GET, HEAD]       # read scope (the default grant)
     paths: ['^/.*$']           # regexps over the URL path, anchored with ^ and $

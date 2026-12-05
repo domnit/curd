@@ -125,6 +125,13 @@ func TestParseErrors(t *testing.T) {
 		{"x-http-method header", base("request:\n  header_allowlist: [x-http-method]\n"), "method-override"},
 		{"x-method-override header", base("request:\n  header_allowlist: [X-Method-Override]\n"), "method-override"},
 		{"cookies_none with list", base("credentials:\n  cookies_none: true\n  cookies: [a]\n"), "cookies_none"},
+		{"cookies_none with cookie_headers", base("credentials:\n  cookies_none: true\n  cookie_headers:\n    - cookie: x\n      header: X-Xsrf-Token\n"), "cookies_none"},
+		{"cookie_headers empty cookie", base("credentials:\n  cookie_headers:\n    - cookie: ''\n      header: X-Xsrf-Token\n"), "cookie_headers[0]"},
+		{"cookie_headers host", base("credentials:\n  cookie_headers:\n    - cookie: x\n      header: Host\n"), "cannot be set from a cookie"},
+		{"cookie_headers cookie", base("credentials:\n  cookie_headers:\n    - cookie: x\n      header: Cookie\n"), "cannot be set from a cookie"},
+		{"cookie_headers authorization", base("credentials:\n  cookie_headers:\n    - cookie: x\n      header: authorization\n"), "cannot be set from a cookie"},
+		{"cookie_headers method override", base("credentials:\n  cookie_headers:\n    - cookie: x\n      header: X-HTTP-Method\n"), "cannot be set from a cookie"},
+		{"cookie_headers bad header", base("credentials:\n  cookie_headers:\n    - cookie: x\n      header: 'X Bad'\n"), "valid header"},
 	}
 	for _, tc := range tests {
 		_, err := Parse([]byte(tc.yaml), "")

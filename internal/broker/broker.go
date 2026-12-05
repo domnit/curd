@@ -155,7 +155,7 @@ type Response struct {
 	Hops            int      // redirects followed
 	RedirectBlocked string   // why a redirect was not followed ("" if none)
 	CookiesSent     []string // cookie names sent on the final hop
-	InjectedHeaders []string // header names injected from localStorage
+	InjectedHeaders []string // header names injected from localStorage or cookies
 	Retried         bool     // credentials reloaded after 401/403 and request retried
 }
 
@@ -274,6 +274,28 @@ func (b *Broker) prepare(p *policy.Policy, e *source.Entry, u *url.URL, kept []a
 		h.Set("Cookie", hdr)
 	} else {
 		h.Del("Cookie")
+	}
+	// Cookie-derived headers (cookie-to-header CSRF): only cookies chosen
+	// above, first present cookie wins per header, replacing any value the
+	// caller sent. The value never leaves the daemon except upstream.
+	done := map[string]bool{}
+	for _, n := range out.injected {
+		done[n] = true // a localStorage injection takes precedence
+	}
+	for _, r := range p.CookieHeaderRules() {
+		name := http.CanonicalHeaderKey(r.Header)
+		if done[name] {
+			continue
+		}
+		for _, c := range sel {
+			if c.Name != r.Cookie || strings.ContainsAny(c.Value, "\r\n\x00") {
+				continue
+			}
+			h.Set(name, c.Value)
+			out.injected = append(out.injected, name)
+			done[name] = true
+			break
+		}
 	}
 	out.cookies = parts
 	out.header = h

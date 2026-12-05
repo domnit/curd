@@ -320,7 +320,7 @@ func printExplain(w io.Writer, asJSON bool, res *api.FetchResult) error {
 		fmt.Fprintf(w, "cookies:  %s (names only)\n", strings.Join(ex.Cookies, ", "))
 	}
 	if len(ex.Injected) > 0 {
-		fmt.Fprintf(w, "headers:  %s (injected from localStorage)\n", strings.Join(ex.Injected, ", "))
+		fmt.Fprintf(w, "headers:  %s (injected from localStorage or cookies)\n", strings.Join(ex.Injected, ", "))
 	}
 	if ex.Hint != "" {
 		fmt.Fprintf(w, "hint:     %s\n", ex.Hint)

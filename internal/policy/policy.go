@@ -109,6 +109,9 @@ type Policy struct {
 		// Cookies list otherwise means "all cookies for matched hosts".
 		CookiesNone  bool               `yaml:"cookies_none,omitempty"`
 		LocalStorage []LocalStorageRule `yaml:"local_storage,omitempty"`
+		// CookieHeaders copies allowed cookie values into request headers
+		// inside the daemon (cookie-to-header CSRF).
+		CookieHeaders []CookieHeaderRule `yaml:"cookie_headers,omitempty"`
 	} `yaml:"credentials,omitempty"`
 	Allow   []Rule `yaml:"allow"`
 	Request struct {
@@ -146,6 +149,31 @@ type LocalStorageRule struct {
 	Origin   string   `yaml:"origin"`
 	Keys     []string `yaml:"keys"`
 	InjectAs string   `yaml:"inject_as,omitempty"`
+}
+
+// CookieHeaderRule says to send the value of a cookie the policy may send as
+// a request header. For one header, the first rule whose cookie is present
+// wins; later rules for that header are fallbacks.
+type CookieHeaderRule struct {
+	Cookie string `yaml:"cookie"`
+	Header string `yaml:"header"`
+}
+
+func (c *CookieHeaderRule) validate() error {
+	if c.Cookie == "" {
+		return errors.New("cookie must name a cookie")
+	}
+	if !tokenRe.MatchString(c.Cookie) {
+		return fmt.Errorf("cookie %q is not a valid cookie name", c.Cookie)
+	}
+	if c.Header == "" || !tokenRe.MatchString(c.Header) {
+		return fmt.Errorf("header %q is not a valid header name", c.Header)
+	}
+	l := strings.ToLower(c.Header)
+	if l == "cookie" || l == "authorization" || l == "host" || alwaysDropped[l] || methodOverrideHeaders[l] {
+		return fmt.Errorf("header %q cannot be set from a cookie", c.Header)
+	}
+	return nil
 }
 
 // Rule is one entry of the allow list.
@@ -263,6 +291,14 @@ func (p *Policy) validate() error {
 	}
 	if p.Credentials.CookiesNone && len(p.Credentials.Cookies) > 0 {
 		return errors.New("credentials: cookies_none: true cannot be combined with a cookies list")
+	}
+	if p.Credentials.CookiesNone && len(p.Credentials.CookieHeaders) > 0 {
+		return errors.New("credentials: cookies_none: true cannot be combined with cookie_headers")
+	}
+	for i := range p.Credentials.CookieHeaders {
+		if err := p.Credentials.CookieHeaders[i].validate(); err != nil {
+			return fmt.Errorf("credentials.cookie_headers[%d]: %w", i, err)
+		}
 	}
 	for i := range p.Credentials.LocalStorage {
 		if err := p.Credentials.LocalStorage[i].validate(); err != nil {
@@ -530,6 +566,14 @@ func (p *Policy) InjectRules() []Injection {
 		out = append(out, Injection{Origin: ls.Origin, Key: ls.Keys[0], Header: h, Template: t})
 	}
 	return out
+}
+
+// CookieHeaderRules returns the cookie-to-header rules in policy order.
+func (p *Policy) CookieHeaderRules() []CookieHeaderRule {
+	if p.Credentials.CookiesNone {
+		return nil
+	}
+	return append([]CookieHeaderRule(nil), p.Credentials.CookieHeaders...)
 }
 
 // Redact applies response.redact to body, replacing matches with

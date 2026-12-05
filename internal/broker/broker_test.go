@@ -1009,3 +1009,52 @@ func TestResponseHeldValuesRedacted(t *testing.T) {
 		t.Fatalf("partial held value at cap: %q", resp.Body)
 	}
 }
+
+func TestCookieHeaders(t *testing.T) {
+	const (
+		hostXsrf  = "HOSTXSRFSECRET111"
+		plainXsrf = "PLAINXSRFSECRET222"
+	)
+	e := newEnv(t)
+	e.static.Cookies = append(e.static.Cookies,
+		source.StaticCookie{Name: "__Host-xsrfToken", Value: hostXsrf, Domain: "app.example.com", Path: "/", Secure: true},
+		source.StaticCookie{Name: "xsrfToken", Value: plainXsrf, Domain: "app.example.com", Path: "/"},
+	)
+	b, _ := e.broker(true)
+	p := pol(t,
+		"credentials:\n", "credentials:\n  cookie_headers:\n    - cookie: __Host-xsrfToken\n      header: X-Xsrf-Token\n    - cookie: xsrfToken\n      header: X-Xsrf-Token\n",
+		"x-csrf-token]", "x-csrf-token, x-xsrf-token]")
+	e.handle(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Echo-Xsrf", r.Header.Get("X-Xsrf-Token"))
+		w.Write([]byte("xsrf=" + r.Header.Get("X-Xsrf-Token")))
+	})
+	resp, err := e.do(b, p, "POST", e.url("app.example.com", "/api"), hdr("X-Xsrf-Token", "caller-value"), "{}")
+	mustOK(t, resp, err)
+	rs := e.recs()
+	if got := rs[0].Header.Values("X-Xsrf-Token"); len(got) != 1 || got[0] != hostXsrf {
+		t.Fatalf("upstream X-Xsrf-Token %q", got)
+	}
+	all := string(resp.Body) + fmt.Sprint(resp.Headers)
+	for _, sec := range []string{hostXsrf, plainXsrf} {
+		if strings.Contains(all, sec) {
+			t.Fatalf("cookie value returned: %s", all)
+		}
+	}
+	if !strings.Contains(string(resp.Body), "{cookie:__Host-xsrfToken}") || !strings.Contains(fmt.Sprint(resp.Headers), "{cookie:__Host-xsrfToken}") {
+		t.Fatalf("placeholder missing: %s %v", resp.Body, resp.Headers)
+	}
+	if strings.Join(resp.InjectedHeaders, ",") != "Authorization,X-Xsrf-Token" {
+		t.Fatalf("injected %v", resp.InjectedHeaders)
+	}
+
+	// Only the fallback cookie present.
+	e2 := newEnv(t)
+	e2.static.Cookies = append(e2.static.Cookies,
+		source.StaticCookie{Name: "xsrfToken", Value: plainXsrf, Domain: "app.example.com", Path: "/"})
+	b2, _ := e2.broker(true)
+	resp, err = e2.do(b2, p, "POST", e2.url("app.example.com", "/api"), nil, "{}")
+	mustOK(t, resp, err)
+	if got := e2.recs()[0].Header.Get("X-Xsrf-Token"); got != plainXsrf {
+		t.Fatalf("fallback X-Xsrf-Token %q", got)
+	}
+}

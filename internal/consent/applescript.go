@@ -137,6 +137,9 @@ func policyLines(name string, hosts []string, ps *PolicySummary) []string {
 	} else {
 		out = append(out, "localStorage: "+joinListMax(ps.LocalStorage, maxListRunes, maxRuleRunes))
 	}
+	if len(ps.CookieHeaders) > 0 {
+		out = append(out, "Cookies sent as headers: "+joinListMax(ps.CookieHeaders, maxListRunes, maxRuleRunes))
+	}
 	if len(ps.HeaderAllowlist) == 0 {
 		out = append(out, "Request headers allowed: default ("+joinList(ps.DefaultHeaders)+")")
 	} else {
